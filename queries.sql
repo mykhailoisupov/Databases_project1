@@ -1,12 +1,12 @@
--- CTE to prepare base order data
+# CTE to prepare base order data (customers + orders + order details + employees)
 WITH customer_orders AS (
     SELECT
         c.customer_id,
-        c.first_name,
-        c.last_name,
+        c.first_name AS customer_first_name,
+        c.last_name AS customer_last_name,
         e.employee_id,
-        e.first_name AS emp_first_name,
-        e.last_name AS emp_last_name,
+        e.first_name AS employee_first_name,
+        e.last_name AS employee_last_name,
         o.order_id,
         od.order_detail_id,
         od.product_id
@@ -16,15 +16,15 @@ WITH customer_orders AS (
              LEFT JOIN Employees e ON o.employee_id = e.employee_id
 )
 
--- Main query
+# Main query: employees with orders
 SELECT
-    co.first_name AS customer_first_name,
-    co.last_name AS customer_last_name,
-    co.emp_first_name AS employee_first_name,
-    co.emp_last_name AS employee_last_name,
+    co.customer_first_name,
+    co.customer_last_name,
+    co.employee_first_name,
+    co.employee_last_name,
     COUNT(DISTINCT co.order_id) AS total_orders,
 
-    -- Subquery to get all products per customer
+    # Subquery to get all products per customer
     (SELECT GROUP_CONCAT(p.product_name)
      FROM customer_orders sub_co
               LEFT JOIN Products p ON sub_co.product_id = p.product_id
@@ -32,8 +32,21 @@ SELECT
     ) AS products_list
 
 FROM customer_orders co
-WHERE co.order_detail_id IS NOT NULL
-GROUP BY co.customer_id, co.first_name, co.last_name, co.employee_id, co.emp_first_name, co.emp_last_name
-HAVING co.first_name != 'Taras'
+GROUP BY co.customer_id, co.employee_id, co.customer_first_name, co.customer_last_name, co.employee_first_name, co.employee_last_name
+
+UNION
+
+# Employees without orders
+SELECT
+    NULL AS customer_first_name,
+    NULL AS customer_last_name,
+    e.first_name AS employee_first_name,
+    e.last_name AS employee_last_name,
+    0 AS total_orders,
+    NULL AS products_list
+FROM Employees e
+         LEFT JOIN Orders o ON e.employee_id = o.employee_id
+WHERE o.order_id IS NULL
+
 ORDER BY total_orders DESC
-LIMIT 5;
+LIMIT 10;
